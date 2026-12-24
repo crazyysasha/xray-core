@@ -26,6 +26,7 @@ type Client struct {
 	parent        *proxyman.Handler
 	server        *protocol.ServerSpec
 	policyManager *policy.Instance
+	boost         *hysteria.Boost // CrazyCorp VPN patch: boost.go
 }
 
 func NewClient(ctx context.Context, config *ClientConfig) (*Client, error) {
@@ -50,6 +51,7 @@ func NewClient(ctx context.Context, config *ClientConfig) (*Client, error) {
 		parent:        parent,
 		server:        server,
 		policyManager: instance.Policy,
+		boost:         BoostOf(config),
 	}, nil
 }
 
@@ -111,10 +113,11 @@ func (c *Client) Process(ctx context.Context, link *buf.Link) error {
 
 	if target.Network == net.Network_UDP {
 		iConn := stat.TryUnwrapStatsConn(conn)
-		_, ok := iConn.(*hysteria.InterConn)
+		udpConn, ok := iConn.(*hysteria.InterConn)
 		if !ok {
 			return errors.New("udp requires hysteria udp transport")
 		}
+		udpConn.Line().Ask(c.boost)
 
 		requestDone := func() error {
 			defer timer.SetTimeout(sessionPolicy.Timeouts.DownlinkOnly)
@@ -122,6 +125,7 @@ func (c *Client) Process(ctx context.Context, link *buf.Link) error {
 			writer := &UDPWriter{
 				writer: conn,
 				addr:   target.NetAddr(),
+				boost:  boostWriter{line: udpConn.Line()},
 			}
 
 			if err := buf.Copy(link.Reader, writer, buf.UpdateActivity(timer)); err != nil {
@@ -137,6 +141,7 @@ func (c *Client) Process(ctx context.Context, link *buf.Link) error {
 			reader := &UDPReader{
 				reader: conn,
 				df:     &Defragger{},
+				boost:  boostReader{line: udpConn.Line(), conn: conn},
 			}
 
 			if err := buf.Copy(reader, link.Writer, buf.UpdateActivity(timer)); err != nil {
@@ -166,6 +171,8 @@ type UDPWriter struct {
 	// Last b.UDP and its NetAddr, which allocates on every call.
 	lastUDP     net.Destination
 	lastUDPAddr string
+
+	boost boostWriter // CrazyCorp VPN patch: boost.go
 }
 
 func (w *UDPWriter) SendMessage(msg *UDPMessage) error {
@@ -194,7 +201,11 @@ func (w *UDPWriter) WriteMultiBuffer(mb buf.MultiBuffer) error {
 			Data:      b.Bytes(),
 		}
 
+		copies := w.boost.number(msg)
 		err := w.SendMessage(msg)
+		if err == nil {
+			w.boost.sent(w.writer, msg, copies)
+		}
 		if errTooLarge, ok := go_errors.AsType[*quic.DatagramTooLargeError](err); ok {
 			msg.PacketID = uint16(rand.Intn(0xFFFF)) + 1
 			fMsgs := FragUDPMessage(msg, int(errTooLarge.MaxDatagramPayloadSize))
@@ -228,6 +239,8 @@ type UDPReader struct {
 
 	packet [1500]byte
 	msg    UDPMessage
+
+	boost boostReader // CrazyCorp VPN patch: boost.go
 }
 
 func (r *UDPReader) ReadFrom(p []byte) (n int, addr *net.Destination, err error) {
@@ -242,6 +255,9 @@ func (r *UDPReader) ReadFrom(p []byte) (n int, addr *net.Destination, err error)
 		}
 
 		msg := &r.msg
+		if !r.boost.take(msg) {
+			continue
+		}
 		if msg.FragCount > 1 {
 			// The defragger keeps fragments between calls, so they must not alias packet.
 			frag := *msg

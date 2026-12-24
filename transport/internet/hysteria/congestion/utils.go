@@ -34,12 +34,14 @@ func NormalizeBBRProfile(profile string) (string, error) {
 	return string(normalized), nil
 }
 
-func UseBBR(conn *quic.Conn, profile bbr.Profile) {
-	conn.SetCongestionControl(bbr.NewBbrSender(
+func UseBBR(conn *quic.Conn, profile bbr.Profile) *bbr.Line {
+	sender := bbr.NewBbrSender(
 		bbr.DefaultClock{},
 		seedPacketSize(conn.InitialPacketSize(), bbr.GetInitialPacketSize(conn.RemoteAddr())),
 		profile,
-	))
+	)
+	conn.SetCongestionControl(sender)
+	return sender.Line()
 }
 
 // seedPacketSize picks the datagram size to seed a replacement congestion

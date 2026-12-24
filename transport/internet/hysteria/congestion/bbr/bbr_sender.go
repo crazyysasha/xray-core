@@ -165,6 +165,8 @@ func configForProfile(profile Profile) profileConfig {
 }
 
 type bbrSender struct {
+	line Line // CrazyCorp VPN patch: line.go
+
 	rttStats congestion.RTTStatsProvider
 	clock    Clock
 	pacer    *common.Pacer
@@ -536,6 +538,7 @@ func (b *bbrSender) OnCongestionEvent(number congestion.PacketNumber, lostBytes,
 }
 
 func (b *bbrSender) OnCongestionEventEx(priorInFlight congestion.ByteCount, eventTime monotime.Time, ackedPackets []congestion.AckedPacketInfo, lostPackets []congestion.LostPacketInfo) {
+	b.countLine(len(ackedPackets), len(lostPackets))
 	totalBytesAckedBefore := b.sampler.TotalBytesAcked()
 	totalBytesLostBefore := b.sampler.TotalBytesLost()
 

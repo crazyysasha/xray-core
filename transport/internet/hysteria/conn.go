@@ -94,7 +94,11 @@ type InterConn struct {
 
 	write func(p []byte) error
 	close func()
+	line  *Line
 }
+
+// Line is the QUIC connection's (boost.go).
+func (c *InterConn) Line() *Line { return c.line }
 
 func (c *InterConn) Time() time.Time {
 	c.mutex.Lock()
@@ -163,6 +167,7 @@ type udpSessionManager struct {
 	m      map[uint32]*InterConn
 	next   uint32
 	closed bool
+	line   *Line // CrazyCorp VPN patch: boost.go
 
 	addConn        internet.ConnHandler
 	udpIdleTimeout time.Duration
@@ -236,6 +241,7 @@ func (m *udpSessionManager) udp() (*InterConn, error) {
 		ch: make(chan []byte, udpMessageChanSize),
 	}
 	udpConn.write = m.conn.SendDatagram
+	udpConn.line = m.line
 	udpConn.close = func() {
 		m.Lock()
 		m.close(udpConn)
@@ -278,6 +284,7 @@ func (m *udpSessionManager) feed(id uint32, d []byte) {
 			time: time.Now(),
 		}
 		udpConn.write = m.conn.SendDatagram
+		udpConn.line = m.line
 		udpConn.close = func() {
 			m.Lock()
 			m.close(udpConn)

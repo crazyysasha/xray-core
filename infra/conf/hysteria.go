@@ -7,6 +7,7 @@ import (
 	"github.com/xtls/xray-core/common/task"
 	"github.com/xtls/xray-core/proxy/hysteria"
 	"github.com/xtls/xray-core/proxy/hysteria/account"
+	hysteria_transport "github.com/xtls/xray-core/transport/internet/hysteria"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -14,6 +15,8 @@ type HysteriaClientConfig struct {
 	Version int32   `json:"version"`
 	Address Address `json:"address"`
 	Port    uint16  `json:"port"`
+	// CrazyCorp VPN patch: transport/internet/hysteria/boost.go.
+	Boost *hysteria_transport.Boost `json:"boost"`
 }
 
 func (c *HysteriaClientConfig) Build() (proto.Message, error) {
@@ -26,6 +29,8 @@ func (c *HysteriaClientConfig) Build() (proto.Message, error) {
 		Address: c.Address.Build(),
 		Port:    uint32(c.Port),
 	}
+
+	hysteria.SetBoost(config, c.Boost)
 
 	return config, nil
 }

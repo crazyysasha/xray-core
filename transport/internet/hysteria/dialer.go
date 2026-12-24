@@ -174,13 +174,14 @@ func (c *client) dial(ctx context.Context) error {
 	tx := quicParams.BrutalUp
 	errors.LogDebug(context.Background(), "ECHAccepted ", conn.ConnectionState().TLS.ECHAccepted)
 
+	var line *bbr.Line
 	switch quicParams.Congestion {
 	case "reno":
 	case "bbr":
-		congestion.UseBBR(conn, bbr.Profile(quicParams.BbrProfile))
+		line = congestion.UseBBR(conn, bbr.Profile(quicParams.BbrProfile))
 	case "", "brutal":
 		if tx == 0 {
-			congestion.UseBBR(conn, bbr.Profile(quicParams.BbrProfile))
+			line = congestion.UseBBR(conn, bbr.Profile(quicParams.BbrProfile))
 		} else {
 			if remote_rx > 0 {
 				tx = min(tx, remote_rx)
@@ -201,6 +202,7 @@ func (c *client) dial(ctx context.Context) error {
 		conn: conn,
 		m:    make(map[uint32]*InterConn),
 		next: 1,
+		line: newLine(conn, line, true),
 	}
 	go c.udpSM.run()
 

@@ -99,10 +99,11 @@ func (s *Server) Process(ctx context.Context, network net.Network, conn stat.Con
 		defer cancel()
 	}
 
-	if _, ok := iConn.(*hysteria.InterConn); ok {
+	if udpConn, ok := iConn.(*hysteria.InterConn); ok {
 		reader := &UDPReader{
 			reader: conn,
 			df:     &Defragger{},
+			boost:  boostReader{line: udpConn.Line(), conn: conn, email: inbound.User.Email},
 		}
 
 		b := buf.New()
@@ -120,6 +121,7 @@ func (s *Server) Process(ctx context.Context, network net.Network, conn stat.Con
 		writer := &UDPWriter{
 			writer: conn,
 			addr:   addr.NetAddr(),
+			boost:  boostWriter{line: udpConn.Line()},
 		}
 
 		return dispatcher.DispatchLink(ctx, *addr, &buf.Link{

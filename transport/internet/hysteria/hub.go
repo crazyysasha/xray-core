@@ -74,13 +74,14 @@ func (h *httpHandler) AuthHTTP(w http.ResponseWriter, r *http.Request) bool {
 
 			conn := h.conn
 			quicParams := h.quicParams
+			var line *bbr.Line
 			switch quicParams.Congestion {
 			case "reno":
 			case "bbr":
-				congestion.UseBBR(conn, bbr.Profile(quicParams.BbrProfile))
+				line = congestion.UseBBR(conn, bbr.Profile(quicParams.BbrProfile))
 			case "", "brutal":
 				if remote_rx == 0 {
-					congestion.UseBBR(conn, bbr.Profile(quicParams.BbrProfile))
+					line = congestion.UseBBR(conn, bbr.Profile(quicParams.BbrProfile))
 				} else {
 					if tx > 0 {
 						remote_rx = min(remote_rx, tx)
@@ -98,6 +99,7 @@ func (h *httpHandler) AuthHTTP(w http.ResponseWriter, r *http.Request) bool {
 					ctx:  ContextWithUser(h.ctx, h.user),
 					conn: h.conn,
 					m:    make(map[uint32]*InterConn),
+					line: newLine(h.conn, line, false),
 
 					addConn:        h.addConn,
 					udpIdleTimeout: time.Duration(h.config.UdpIdleTimeout) * time.Second,

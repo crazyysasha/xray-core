@@ -1,3 +1,7 @@
+> **A changed Xray-core, not the official one.** It is Xray-core with small UDP packets sent
+> again on a bad line: what and how is in [BOOST.md](BOOST.md). The official one is
+> [XTLS/Xray-core](https://github.com/XTLS/Xray-core).
+
 # Project X
 
 [Project X](https://github.com/XTLS) originates from XTLS protocol, providing a set of network tools such as [Xray-core](https://github.com/XTLS/Xray-core) and [REALITY](https://github.com/XTLS/REALITY).
