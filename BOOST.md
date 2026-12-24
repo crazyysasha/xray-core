@@ -48,4 +48,7 @@ go vet ./proxy/hysteria ./transport/internet/hysteria/... ./transport/internet/r
 go test ./proxy/hysteria/... ./transport/internet/hysteria/... ./infra/conf/...
 ```
 
+The workflows and Dependabot's settings of the official repository are removed here: keep
+them removed in the merge (`git rm`).
+
 Then tag it `vX.Y.Z-boost.N`.
